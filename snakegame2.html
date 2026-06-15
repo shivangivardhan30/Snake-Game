@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neon Snake 🐍</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      overflow: hidden;
+      font-family: 'Poppins', sans-serif;
+      color: #00ff99;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background: radial-gradient(circle at center, #010101, #000);
+    }
+    h1 {
+      margin-top: 15px;
+      text-shadow: 0 0 20px #00ff99, 0 0 40px #00ff99;
+      letter-spacing: 3px;
+      font-size: 2em;
+    }
+    #background {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+    #game {
+      position: relative;
+      z-index: 1;
+      border: 2px solid #00ff99;
+      box-shadow: 0 0 40px #00ff99;
+      background: rgba(10, 10, 10, 0.7);
+    }
+    .controls {
+      position: absolute;
+      bottom: 20px;
+      z-index: 2;
+    }
+    button {
+      background-color: #00ff99;
+      border: none;
+      color: #000;
+      font-size: 18px;
+      font-weight: bold;
+      padding: 10px 15px;
+      margin: 5px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover {
+      background-color: #00cc77;
+      box-shadow: 0 0 15px #00ff99;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="background"></canvas>
+  <h1>🐍 Neon Snake Game</h1>
+  <canvas id="game"></canvas>
+
+  <div class="controls">
+    <button onclick="startGame()">▶️ Start</button>
+    <button onclick="stopGame()">⏸ Stop</button>
+    <button onclick="restartGame()">🔄 Restart</button>
+  </div>
+
+  <script>
+    // === BACKGROUND PARTICLE EFFECT ===
+    const bgCanvas = document.getElementById("background");
+    const bgCtx = bgCanvas.getContext("2d");
+    bgCanvas.width = window.innerWidth;
+    bgCanvas.height = window.innerHeight;
+
+    const particles = [];
+    const colors = ["#00ff99", "#00ffaa", "#00cc77"];
+
+    for (let i = 0; i < 60; i++) {
+      particles.push({
+        x: Math.random() * bgCanvas.width,
+        y: Math.random() * bgCanvas.height,
+        radius: Math.random() * 2 + 1,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        speedX: Math.random() * 0.8 - 0.4,
+        speedY: Math.random() * 0.8 - 0.4,
+      });
+    }
+
+    function drawParticles() {
+      bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+      for (let p of particles) {
+        bgCtx.beginPath();
+        bgCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        bgCtx.fillStyle = p.color;
+        bgCtx.shadowBlur = 15;
+        bgCtx.shadowColor = p.color;
+        bgCtx.fill();
+
+        p.x += p.speedX;
+        p.y += p.speedY;
+
+        if (p.x < 0 || p.x > bgCanvas.width) p.speedX *= -1;
+        if (p.y < 0 || p.y > bgCanvas.height) p.speedY *= -1;
+      }
+      requestAnimationFrame(drawParticles);
+    }
+    drawParticles();
+
+    // === GAME LOGIC ===
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    canvas.width = window.innerWidth - 40;
+    canvas.height = window.innerHeight - 160;
+
+    const box = 20;
+    let snake = [{ x: 10 * box, y: 10 * box }];
+    let direction = "RIGHT";
+    let speed = 150;
+    let game;
+    let growing = false;
+    let snakeThickness = 18;
+    let score = 0;
+
+    let food = {
+      x: Math.floor(Math.random() * (canvas.width / box)) * box,
+      y: Math.floor(Math.random() * (canvas.height / box)) * box,
+    };
+
+    document.addEventListener("keydown", directionControl);
+
+    function directionControl(e) {
+      if (e.key === "ArrowLeft" && direction !== "RIGHT") direction = "LEFT";
+      else if (e.key === "ArrowUp" && direction !== "DOWN") direction = "UP";
+      else if (e.key === "ArrowRight" && direction !== "LEFT") direction = "RIGHT";
+      else if (e.key === "ArrowDown" && direction !== "UP") direction = "DOWN";
+    }
+
+    function drawSnakePart(x, y, index) {
+      const gradient = ctx.createRadialGradient(x + 10, y + 10, 2, x + 10, y + 10, 12);
+      gradient.addColorStop(0, "#00ff99");
+      gradient.addColorStop(1, "#008844");
+      ctx.fillStyle = gradient;
+
+      ctx.beginPath();
+      ctx.roundRect(x, y, snakeThickness, snakeThickness, 8);
+      ctx.fill();
+
+      if (index === 0) {
+        ctx.fillStyle = "#000";
+        ctx.beginPath();
+        ctx.arc(x + 5, y + 5, 2, 0, Math.PI * 2);
+        ctx.arc(x + 13, y + 5, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < snake.length; i++) drawSnakePart(snake[i].x, snake[i].y, i);
+
+      ctx.fillStyle = "#ff3333";
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = "#ff3333";
+      ctx.beginPath();
+      ctx.arc(food.x + 10, food.y + 10, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      let headX = snake[0].x;
+      let headY = snake[0].y;
+
+      if (direction === "LEFT") headX -= box;
+      if (direction === "UP") headY -= box;
+      if (direction === "RIGHT") headX += box;
+      if (direction === "DOWN") headY += box;
+
+      if (
+        headX < food.x + 15 &&
+        headX + 15 > food.x &&
+        headY < food.y + 15 &&
+        headY + 15 > food.y
+      ) {
+        score++;
+        growing = true;
+        snakeThickness += 0.2;
+        food = {
+          x: Math.floor(Math.random() * (canvas.width / box)) * box,
+          y: Math.floor(Math.random() * (canvas.height / box)) * box,
+        };
+      } else {
+        growing = false;
+      }
+
+      if (!growing) snake.pop();
+
+      const newHead = { x: headX, y: headY };
+
+      if (
+        headX < 0 ||
+        headY < 0 ||
+        headX >= canvas.width ||
+        headY >= canvas.height ||
+        collision(newHead, snake)
+      ) {
+        clearInterval(game);
+        alert("💀 Game Over! Final Score: " + score);
+      }
+
+      snake.unshift(newHead);
+
+      ctx.fillStyle = "#00ff99";
+      ctx.font = "22px Poppins";
+      ctx.fillText("Score: " + score, 20, 30);
+    }
+
+    function collision(head, array) {
+      for (let i = 0; i < array.length; i++) {
+        if (head.x === array[i].x && head.y === array[i].y) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function startGame() {
+      if (!game) game = setInterval(draw, speed);
+    }
+
+    function stopGame() {
+      clearInterval(game);
+      game = null;
+    }
+
+    function restartGame() {
+      clearInterval(game);
+      game = null;
+      snake = [{ x: 10 * box, y: 10 * box }];
+      direction = "RIGHT";
+      score = 0;
+      snakeThickness = 18;
+      food = {
+        x: Math.floor(Math.random() * (canvas.width / box)) * box,
+        y: Math.floor(Math.random() * (canvas.height / box)) * box,
+      };
+      startGame();
+    }
+
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      if (w < 2 * r) r = w / 2;
+      if (h < 2 * r) r = h / 2;
+      this.beginPath();
+      this.moveTo(x + r, y);
+      this.arcTo(x + w, y, x + w, y + h, r);
+      this.arcTo(x + w, y + h, x, y + h, r);
+      this.arcTo(x, y + h, x, y, r);
+      this.arcTo(x, y, x + w, y, r);
+      this.closePath();
+      return this;
+    };
+  </script>
+</body>
+</html>
